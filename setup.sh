@@ -496,33 +496,104 @@ UNIT
 }
 
 print_success() {
-    local rp_origin
-    rp_origin=$(grep RP_ORIGIN "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "http://localhost:3000")
+    cd "$INSTALL_DIR"
+
+    # Read all config from .env
+    local rp_id rp_name rp_origin db_url redis_url pg_user pg_pass pg_db ha_socket ha_config secret_key
+    rp_id=$(grep -E '^RP_ID=' .env 2>/dev/null | cut -d= -f2 || echo "localhost")
+    rp_name=$(grep -E '^RP_NAME=' .env 2>/dev/null | cut -d= -f2 || echo "HAProxy-WI")
+    rp_origin=$(grep -E '^RP_ORIGIN=' .env 2>/dev/null | cut -d= -f2 || echo "http://localhost:3000")
+    db_url=$(grep -E '^DATABASE_URL=' .env 2>/dev/null | cut -d= -f2- || echo "n/a")
+    redis_url=$(grep -E '^REDIS_URL=' .env 2>/dev/null | cut -d= -f2 || echo "n/a")
+    pg_user=$(grep -E '^POSTGRES_USER=' .env 2>/dev/null | cut -d= -f2 || echo "n/a")
+    pg_pass=$(grep -E '^POSTGRES_PASSWORD=' .env 2>/dev/null | cut -d= -f2 || echo "n/a")
+    pg_db=$(grep -E '^POSTGRES_DB=' .env 2>/dev/null | cut -d= -f2 || echo "n/a")
+    ha_socket=$(grep -E '^HAPROXY_SOCKET=' .env 2>/dev/null | cut -d= -f2 || echo "n/a")
+    ha_config=$(grep -E '^HAPROXY_CONFIG_PATH=' .env 2>/dev/null | cut -d= -f2 || echo "n/a")
+    secret_key=$(grep -E '^SECRET_KEY=' .env 2>/dev/null | cut -d= -f2 || echo "n/a")
+
+    # Detect server IP
+    local server_ip
+    server_ip=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")
 
     echo ""
-    echo -e "${GREEN}═══════════════════════════════════════════════════════${NC}"
+    echo -e "${GREEN}═══════════════════════════════════════════════════════════════${NC}"
     echo -e "${GREEN}  HAProxy-WI installed successfully!${NC}"
-    echo -e "${GREEN}═══════════════════════════════════════════════════════${NC}"
+    echo -e "${GREEN}═══════════════════════════════════════════════════════════════${NC}"
     echo ""
-    echo -e "  ${BOLD}Frontend:${NC}       http://localhost:3000"
-    echo -e "  ${BOLD}Backend API:${NC}    http://localhost:8000/docs"
-    echo -e "  ${BOLD}HAProxy Stats:${NC}  http://localhost:8404/stats"
+    echo -e "  ${BOLD}${BLUE}── Web Addresses ──────────────────────────────────────────${NC}"
     echo ""
-    echo -e "  ${BOLD}First steps:${NC}"
+    echo -e "  ${BOLD}Frontend (Web UI):${NC}"
+    echo -e "    Local:          ${CYAN}http://localhost:3000${NC}"
+    echo -e "    Network:        ${CYAN}http://${server_ip}:3000${NC}"
+    echo ""
+    echo -e "  ${BOLD}Backend API (Swagger):${NC}"
+    echo -e "    Local:          ${CYAN}http://localhost:8000/docs${NC}"
+    echo -e "    Network:        ${CYAN}http://${server_ip}:8000/docs${NC}"
+    echo ""
+    echo -e "  ${BOLD}HAProxy Stats Dashboard:${NC}"
+    echo -e "    Local:          ${CYAN}http://localhost:8404/stats${NC}"
+    echo -e "    Network:        ${CYAN}http://${server_ip}:8404/stats${NC}"
+    echo ""
+    echo -e "  ${BOLD}HAProxy (Managed Proxy):${NC}"
+    echo -e "    HTTP:           ${CYAN}http://${server_ip}:80${NC}"
+    echo -e "    HTTPS:          ${CYAN}https://${server_ip}:443${NC}"
+    echo ""
+    echo -e "  ${BOLD}${BLUE}── Configuration ──────────────────────────────────────────${NC}"
+    echo ""
+    echo -e "  ${BOLD}Install directory:${NC}   $INSTALL_DIR"
+    echo -e "  ${BOLD}Config file:${NC}         $INSTALL_DIR/.env"
+    echo ""
+    echo -e "  ${BOLD}WebAuthn:${NC}"
+    echo -e "    RP_ID:            $rp_id"
+    echo -e "    RP_NAME:          $rp_name"
+    echo -e "    RP_ORIGIN:        $rp_origin"
+    echo ""
+    echo -e "  ${BOLD}PostgreSQL:${NC}"
+    echo -e "    Host:             postgres:5432 (container) / localhost:5432 (host)"
+    echo -e "    Database:         $pg_db"
+    echo -e "    User:             $pg_user"
+    echo -e "    Password:         $pg_pass"
+    echo -e "    Connection URL:   $db_url"
+    echo ""
+    echo -e "  ${BOLD}Redis:${NC}"
+    echo -e "    URL:              $redis_url"
+    echo -e "    Host access:      localhost:6379"
+    echo ""
+    echo -e "  ${BOLD}HAProxy:${NC}"
+    echo -e "    Config path:      $ha_config"
+    echo -e "    Admin socket:     $ha_socket"
+    echo -e "    Stats port:       8404"
+    echo -e "    Managed ports:    80 (HTTP), 443 (HTTPS)"
+    echo ""
+    echo -e "  ${BOLD}Security:${NC}"
+    echo -e "    JWT Secret:       ${secret_key:0:12}...$(echo "$secret_key" | tail -c 5) (truncated)"
+    echo ""
+    echo -e "  ${BOLD}${BLUE}── Getting Started ────────────────────────────────────────${NC}"
+    echo ""
     echo -e "    1. Open ${CYAN}${rp_origin}/register${NC}"
     echo -e "    2. Create your admin account with a passkey"
     echo -e "    3. Start managing your HAProxy configuration"
     echo ""
-    echo -e "  ${BOLD}Management:${NC}"
-    echo -e "    sudo systemctl status haproxy-wi    # Check status"
-    echo -e "    sudo systemctl restart haproxy-wi   # Restart"
-    echo -e "    sudo $0 status                      # Full status"
-    echo -e "    sudo $0 repair                      # Repair"
-    echo -e "    sudo $0 uninstall                   # Uninstall"
+    echo -e "  ${BOLD}${BLUE}── Management Commands ────────────────────────────────────${NC}"
     echo ""
-    echo -e "  ${BOLD}Logs:${NC}"
-    echo -e "    Setup log:     $LOG_FILE"
-    echo -e "    Service logs:  cd $INSTALL_DIR && $(get_compose_cmd) logs -f"
+    echo -e "    sudo systemctl status haproxy-wi     # Service status"
+    echo -e "    sudo systemctl restart haproxy-wi    # Restart all"
+    echo -e "    sudo systemctl stop haproxy-wi       # Stop all"
+    echo ""
+    echo -e "    sudo $0 status                       # Full diagnostic"
+    echo -e "    sudo $0 update                       # Update to latest"
+    echo -e "    sudo $0 repair                       # Repair installation"
+    echo -e "    sudo $0 uninstall                    # Uninstall"
+    echo ""
+    echo -e "  ${BOLD}${BLUE}── Logs ───────────────────────────────────────────────────${NC}"
+    echo ""
+    echo -e "    Setup log:        $LOG_FILE"
+    echo -e "    All services:     cd $INSTALL_DIR && $(get_compose_cmd) logs -f"
+    echo -e "    Backend only:     cd $INSTALL_DIR && $(get_compose_cmd) logs -f backend"
+    echo -e "    HAProxy only:     cd $INSTALL_DIR && $(get_compose_cmd) logs -f haproxy"
+    echo ""
+    echo -e "${GREEN}═══════════════════════════════════════════════════════════════${NC}"
     echo ""
 }
 
@@ -867,73 +938,78 @@ do_repair() {
 
 do_status() {
     echo ""
-    echo -e "${BLUE}═══════════════════════════════════════${NC}"
+    echo -e "${BLUE}═══════════════════════════════════════════════════════════════${NC}"
     echo -e "${BLUE}  HAProxy-WI Status${NC}"
-    echo -e "${BLUE}═══════════════════════════════════════${NC}"
+    echo -e "${BLUE}═══════════════════════════════════════════════════════════════${NC}"
     echo ""
 
     get_os_info
-    echo -e "  ${BOLD}System:${NC}    $OS_PRETTY"
+    local server_ip
+    server_ip=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")
+
+    echo -e "  ${BOLD}${BLUE}── System ─────────────────────────────────────────────────${NC}"
+    echo ""
+    echo -e "    OS:               $OS_PRETTY"
+    echo -e "    Hostname:         $(hostname 2>/dev/null || echo 'unknown')"
+    echo -e "    Server IP:        $server_ip"
+    local mem_kb mem_mb
+    mem_kb=$(grep MemTotal /proc/meminfo 2>/dev/null | awk '{print $2}' || echo 0)
+    mem_mb=$((mem_kb / 1024))
+    echo -e "    RAM:              ${mem_mb}MB"
+    echo -e "    CPU cores:        $(nproc 2>/dev/null || echo 'unknown')"
     echo ""
 
     # Prerequisites
-    echo -e "  ${BOLD}Prerequisites:${NC}"
+    echo -e "  ${BOLD}${BLUE}── Prerequisites ──────────────────────────────────────────${NC}"
+    echo ""
     local all_ok=true
 
     if check_curl &>/dev/null; then
         echo -e "    curl:             ${GREEN}installed${NC}"
     else
-        echo -e "    curl:             ${RED}missing${NC}"
-        all_ok=false
+        echo -e "    curl:             ${RED}missing${NC}"; all_ok=false
     fi
 
     if check_git &>/dev/null; then
         echo -e "    git:              ${GREEN}installed${NC}"
     else
-        echo -e "    git:              ${RED}missing${NC}"
-        all_ok=false
+        echo -e "    git:              ${RED}missing${NC}"; all_ok=false
     fi
 
     if check_openssl &>/dev/null; then
         echo -e "    openssl:          ${GREEN}installed${NC}"
     else
-        echo -e "    openssl:          ${RED}missing${NC}"
-        all_ok=false
+        echo -e "    openssl:          ${RED}missing${NC}"; all_ok=false
     fi
 
     if check_docker 2>/dev/null; then
         echo -e "    Docker:           ${GREEN}$(docker --version 2>/dev/null | head -c 50)${NC}"
     else
-        echo -e "    Docker:           ${RED}missing or outdated${NC}"
-        all_ok=false
+        echo -e "    Docker:           ${RED}missing or outdated${NC}"; all_ok=false
     fi
 
     if check_docker_compose 2>/dev/null; then
-        local cc
-        cc=$(get_compose_cmd)
+        local cc; cc=$(get_compose_cmd)
         echo -e "    Docker Compose:   ${GREEN}$($cc version --short 2>/dev/null || echo 'installed')${NC}"
     else
-        echo -e "    Docker Compose:   ${RED}missing or outdated${NC}"
-        all_ok=false
+        echo -e "    Docker Compose:   ${RED}missing or outdated${NC}"; all_ok=false
     fi
 
     if docker info &>/dev/null 2>&1; then
         echo -e "    Docker daemon:    ${GREEN}running${NC}"
     else
-        echo -e "    Docker daemon:    ${RED}not running${NC}"
-        all_ok=false
+        echo -e "    Docker daemon:    ${RED}not running${NC}"; all_ok=false
     fi
-
     echo ""
 
     # Application
-    echo -e "  ${BOLD}Application:${NC}"
+    echo -e "  ${BOLD}${BLUE}── Application ────────────────────────────────────────────${NC}"
+    echo ""
 
     if [[ -d "$INSTALL_DIR" ]]; then
         echo -e "    Install dir:      ${GREEN}$INSTALL_DIR${NC}"
     else
-        echo -e "    Install dir:      ${RED}not found${NC}"
-        all_ok=false
+        echo -e "    Install dir:      ${RED}not found${NC}"; all_ok=false
     fi
 
     if [[ -f "$INSTALL_DIR/.env" ]]; then
@@ -948,11 +1024,60 @@ do_status() {
         echo -e "    Systemd service:  ${YELLOW}not configured${NC}"
     fi
 
+    if [[ -d "$INSTALL_DIR/.git" ]]; then
+        local git_hash
+        git_hash=$(cd "$INSTALL_DIR" && git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+        echo -e "    Git commit:       $git_hash"
+    fi
     echo ""
+
+    # Configuration from .env
+    if [[ -f "$INSTALL_DIR/.env" ]]; then
+        echo -e "  ${BOLD}${BLUE}── Configuration (.env) ───────────────────────────────────${NC}"
+        echo ""
+
+        local rp_id rp_name rp_origin db_url redis_url pg_user pg_pass pg_db ha_socket ha_config secret_key
+        rp_id=$(grep -E '^RP_ID=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "n/a")
+        rp_name=$(grep -E '^RP_NAME=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "n/a")
+        rp_origin=$(grep -E '^RP_ORIGIN=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "n/a")
+        db_url=$(grep -E '^DATABASE_URL=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2- || echo "n/a")
+        redis_url=$(grep -E '^REDIS_URL=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "n/a")
+        pg_user=$(grep -E '^POSTGRES_USER=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "n/a")
+        pg_pass=$(grep -E '^POSTGRES_PASSWORD=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "n/a")
+        pg_db=$(grep -E '^POSTGRES_DB=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "n/a")
+        ha_socket=$(grep -E '^HAPROXY_SOCKET=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "n/a")
+        ha_config=$(grep -E '^HAPROXY_CONFIG_PATH=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "n/a")
+        secret_key=$(grep -E '^SECRET_KEY=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2 || echo "n/a")
+
+        echo -e "    ${BOLD}WebAuthn:${NC}"
+        echo -e "      RP_ID:          $rp_id"
+        echo -e "      RP_NAME:        $rp_name"
+        echo -e "      RP_ORIGIN:      $rp_origin"
+        echo ""
+        echo -e "    ${BOLD}PostgreSQL:${NC}"
+        echo -e "      Database:       $pg_db"
+        echo -e "      User:           $pg_user"
+        echo -e "      Password:       $pg_pass"
+        echo -e "      Container URL:  $db_url"
+        echo -e "      Host access:    localhost:5432"
+        echo ""
+        echo -e "    ${BOLD}Redis:${NC}"
+        echo -e "      URL:            $redis_url"
+        echo -e "      Host access:    localhost:6379"
+        echo ""
+        echo -e "    ${BOLD}HAProxy:${NC}"
+        echo -e "      Config path:    $ha_config"
+        echo -e "      Admin socket:   $ha_socket"
+        echo ""
+        echo -e "    ${BOLD}Security:${NC}"
+        echo -e "      JWT Secret:     ${secret_key:0:12}...$(echo "$secret_key" | tail -c 5) (truncated)"
+        echo ""
+    fi
 
     # Containers
     if [[ -d "$INSTALL_DIR" ]] && docker info &>/dev/null 2>&1; then
-        echo -e "  ${BOLD}Containers:${NC}"
+        echo -e "  ${BOLD}${BLUE}── Containers ─────────────────────────────────────────────${NC}"
+        echo ""
         cd "$INSTALL_DIR"
         local compose_cmd
         compose_cmd=$(get_compose_cmd)
@@ -967,35 +1092,71 @@ do_status() {
                 fi
             done
         fi
+        echo ""
     fi
 
+    # Endpoints with local + network addresses
+    echo -e "  ${BOLD}${BLUE}── Web Addresses & Endpoints ──────────────────────────────${NC}"
     echo ""
 
-    # Connectivity
-    echo -e "  ${BOLD}Endpoints:${NC}"
-    if curl -sf http://localhost:8000/api/health &>/dev/null 2>&1; then
-        echo -e "    Backend API:      ${GREEN}http://localhost:8000 (healthy)${NC}"
-    else
-        echo -e "    Backend API:      ${RED}http://localhost:8000 (unreachable)${NC}"
-    fi
+    echo -e "    ${BOLD}Frontend (Web UI):${NC}"
     if curl -sf http://localhost:3000 &>/dev/null 2>&1; then
-        echo -e "    Frontend:         ${GREEN}http://localhost:3000 (serving)${NC}"
+        echo -e "      Local:          ${GREEN}http://localhost:3000${NC}  (serving)"
+        echo -e "      Network:        ${GREEN}http://${server_ip}:3000${NC}"
     else
-        echo -e "    Frontend:         ${RED}http://localhost:3000 (unreachable)${NC}"
+        echo -e "      Local:          ${RED}http://localhost:3000${NC}  (unreachable)"
+        echo -e "      Network:        ${RED}http://${server_ip}:3000${NC}"
     fi
-    if curl -sf http://localhost:8404/stats &>/dev/null 2>&1; then
-        echo -e "    HAProxy Stats:    ${GREEN}http://localhost:8404/stats (active)${NC}"
-    else
-        echo -e "    HAProxy Stats:    ${YELLOW}http://localhost:8404/stats (unreachable)${NC}"
-    fi
+    echo ""
 
+    echo -e "    ${BOLD}Backend API (Swagger docs):${NC}"
+    if curl -sf http://localhost:8000/api/health &>/dev/null 2>&1; then
+        echo -e "      Local:          ${GREEN}http://localhost:8000/docs${NC}  (healthy)"
+        echo -e "      Network:        ${GREEN}http://${server_ip}:8000/docs${NC}"
+        echo -e "      Health check:   ${GREEN}http://localhost:8000/api/health${NC}"
+    else
+        echo -e "      Local:          ${RED}http://localhost:8000/docs${NC}  (unreachable)"
+        echo -e "      Network:        ${RED}http://${server_ip}:8000/docs${NC}"
+    fi
+    echo ""
+
+    echo -e "    ${BOLD}HAProxy Stats Dashboard:${NC}"
+    if curl -sf http://localhost:8404/stats &>/dev/null 2>&1; then
+        echo -e "      Local:          ${GREEN}http://localhost:8404/stats${NC}  (active)"
+        echo -e "      Network:        ${GREEN}http://${server_ip}:8404/stats${NC}"
+    else
+        echo -e "      Local:          ${YELLOW}http://localhost:8404/stats${NC}  (unreachable)"
+        echo -e "      Network:        ${YELLOW}http://${server_ip}:8404/stats${NC}"
+    fi
+    echo ""
+
+    echo -e "    ${BOLD}HAProxy (Managed Proxy):${NC}"
+    echo -e "      HTTP:           http://${server_ip}:80"
+    echo -e "      HTTPS:          https://${server_ip}:443"
+    echo ""
+
+    echo -e "    ${BOLD}Database (PostgreSQL):${NC}"
+    echo -e "      Host access:    ${server_ip}:5432"
+    echo ""
+
+    echo -e "    ${BOLD}Cache (Redis):${NC}"
+    echo -e "      Host access:    ${server_ip}:6379"
+    echo ""
+
+    # Management commands
+    echo -e "  ${BOLD}${BLUE}── Management Commands ────────────────────────────────────${NC}"
+    echo ""
+    echo -e "    sudo systemctl status haproxy-wi     # Service status"
+    echo -e "    sudo systemctl restart haproxy-wi    # Restart all"
+    echo -e "    sudo $0 update                       # Update to latest"
+    echo -e "    sudo $0 repair                       # Repair installation"
+    echo -e "    sudo $0 uninstall                    # Uninstall"
     echo ""
 
     if [[ "$all_ok" == false ]]; then
         echo -e "  ${YELLOW}Some components need attention. Run: sudo $0 repair${NC}"
+        echo ""
     fi
-
-    echo ""
 }
 
 # ─── Update ───────────────────────────────────────────────────────────────────
