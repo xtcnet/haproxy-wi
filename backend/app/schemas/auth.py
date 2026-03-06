@@ -13,3 +13,14 @@ class TokenResponse(BaseModel):
 
 class LoginBeginRequest(BaseModel):
     username: str
+
+
+class PasswordRegisterRequest(BaseModel):
+    username: str
+    display_name: str
+    password: str
+
+
+class PasswordLoginRequest(BaseModel):
+    username: str
+    password: str

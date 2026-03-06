@@ -1,10 +1,18 @@
+from passlib.hash import bcrypt
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.user import User
-from app.schemas.auth import RegisterBeginRequest, LoginBeginRequest, TokenResponse
+from app.schemas.auth import (
+    RegisterBeginRequest,
+    LoginBeginRequest,
+    TokenResponse,
+    PasswordRegisterRequest,
+    PasswordLoginRequest,
+)
 from app.schemas.user import UserResponse
 from app.auth.webauthn import (
     create_registration_options,
@@ -90,6 +98,40 @@ async def login_complete(body: dict, db: AsyncSession = Depends(get_db)):
 
     user.sign_count = new_sign_count
     await db.commit()
+
+    token = create_access_token(user.id)
+    return TokenResponse(access_token=token)
+
+
+@router.post("/password/register", response_model=TokenResponse)
+async def password_register(data: PasswordRegisterRequest, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(User).where(User.username == data.username))
+    if result.scalar_one_or_none():
+        raise HTTPException(status_code=400, detail="Username already exists")
+
+    user = User(
+        username=data.username,
+        display_name=data.display_name,
+        is_admin=False,
+        password_hash=bcrypt.hash(data.password),
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+
+    token = create_access_token(user.id)
+    return TokenResponse(access_token=token)
+
+
+@router.post("/password/login", response_model=TokenResponse)
+async def password_login(data: PasswordLoginRequest, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(User).where(User.username == data.username))
+    user = result.scalar_one_or_none()
+    if not user or not user.password_hash:
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+
+    if not bcrypt.verify(data.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid username or password")
 
     token = create_access_token(user.id)
     return TokenResponse(access_token=token)

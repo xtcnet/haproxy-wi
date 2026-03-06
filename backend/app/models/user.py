@@ -19,3 +19,4 @@ class User(Base):
     credential_id: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     public_key: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     sign_count: Mapped[int] = mapped_column(Integer, default=0)
+    password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
